@@ -39,12 +39,16 @@ function saveLastSearch(value) {
   }
 }
 
-export function SetupNotice({ status }) {
+export function SetupNotice({ status, onRetry }) {
   if (status?.unreachable) {
     return (
-      <div className="alert alert-warn">
-        <Icon name="alert" size={16} /> The app server could not be reached, so job search is unavailable. Make sure the app is running with{' '}
-        <code>npm run dev</code> (or <code>npm start</code> in production).
+      <div className="alert alert-warn" role="alert">
+        <Icon name="alert" size={16} /> We couldn’t reach our servers, so job search is temporarily unavailable. Your saved jobs and other pages still work. Please try again in a moment.{' '}
+        {onRetry && (
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -261,6 +265,10 @@ export default function JobSearch() {
   const [error, setError] = useState(null);
   const [moreError, setMoreError] = useState('');
 
+  const loadStatus = () => {
+    setStatus(null);
+    fetchJobsStatus().then(setStatus);
+  };
   useEffect(() => {
     fetchJobsStatus().then(setStatus);
   }, []);
@@ -333,7 +341,7 @@ export default function JobSearch() {
           <Spinner /> <span className="muted">Checking job search…</span>
         </div>
       ) : !configured ? (
-        <SetupNotice status={status} />
+        <SetupNotice status={status} onRetry={loadStatus} />
       ) : locked ? (
         <div className="panel">
           <EmptyState

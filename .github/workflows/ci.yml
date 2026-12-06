@@ -6,6 +6,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Every 6 hours: catches outages that happen with no code change (e.g. Railway stopping the backend). A red run emails you.
+  schedule:
+    - cron: '17 */6 * * *'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,6 +16,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +35,7 @@ jobs:
   # After a push to main, this job waits for the live site to answer, so a broken deploy
   # turns the workflow red. It needs no secrets: it only reads public URLs.
   smoke-test-production:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: always() && (github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.result == 'success'))
     needs: check
     runs-on: ubuntu-latest
     steps:

@@ -43,3 +43,28 @@ describe('Job Search page', () => {
     expect(screen.getByText(/Too many searches/)).toBeInTheDocument();
   });
 });
+
+describe('backend outage (production incident: Railway backend offline)', () => {
+  it('shows a professional message with a Retry button, never npm commands, and recovers', async () => {
+    let up = false;
+    vi.stubGlobal('fetch', vi.fn((url) => (up && String(url).includes('/api/jobs/status') ? Promise.resolve(reply(200, { configured: true })) : Promise.resolve(reply(404, { message: 'Application not found' })))));
+    render(<MemoryRouter><JobSearch /></MemoryRouter>);
+    expect(await screen.findByText(/couldn’t reach our servers/)).toBeInTheDocument();
+    expect(screen.queryByText(/npm/)).toBeNull();
+    up = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByLabelText(/Job title or keywords/)).toBeInTheDocument();
+  });
+
+  it('retries a GET once after a gateway error, but never a POST', async () => {
+    const { apiFetch } = await import('../../src/lib/api.js');
+    const f = vi.fn().mockResolvedValueOnce(reply(502, {})).mockResolvedValueOnce(reply(200, { ok: 1 }));
+    vi.stubGlobal('fetch', f);
+    expect(await apiFetch('/api/x')).toEqual({ ok: 1 });
+    expect(f).toHaveBeenCalledTimes(2);
+    const g = vi.fn().mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal('fetch', g);
+    await expect(apiFetch('/api/x', { method: 'POST', body: {} })).rejects.toMatchObject({ code: 'network' });
+    expect(g).toHaveBeenCalledTimes(1);
+  });
+});
